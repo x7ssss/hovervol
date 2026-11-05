@@ -1,0 +1,21 @@
+# hovervol configuration file
+# Place this file in the same directory as hovervol.exe
+
+# Modifier key to hold while scrolling.
+# Supported options: "Alt", "Ctrl", "Shift", "Mouse4", "Mouse5"
+trigger_key = "Alt"
+
+# Volume step scalar per scroll wheel notch (0.02 = 2%)
+step = 0.02
+
+# Show modern on-screen display (OSD) volume HUD
+show_osd = true
+
+# Time in milliseconds before the OSD HUD auto-hides after scrolling stops
+osd_duration_ms = 400
+
+# Inspect Windows 10 & 11 taskbar icons using UI Automation
+taskbar_icon_inspection = true
+
+# Fallback to adjusting master system volume when hovering empty space or inactive apps
+fallback_to_master = true
