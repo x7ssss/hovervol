@@ -10,8 +10,7 @@ use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::hook;
-use crate::settings;
+use super::{hook, settings};
 
 pub const WM_APP_TRAY_NOTIFY: u32 = WM_USER + 102;
 

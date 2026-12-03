@@ -10,8 +10,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::hook;
-use crate::tray;
+use super::{hook, tray};
+use crate::config::{get_config, update_config};
+use crate::types::TRIGGER_KEYS;
 
 const IDC_COMBO_TRIGGER: usize = 3001;
 const IDC_TRACKBAR_STEP: usize = 3002;
@@ -24,8 +25,6 @@ const IDC_BTN_SAVE: usize = 3008;
 const IDC_BTN_CANCEL: usize = 3009;
 
 const TBM_GETPOS: u32 = WM_USER;
-
-const TRIGGER_KEYS: [&str; 5] = ["Alt", "Ctrl", "Shift", "Mouse4", "Mouse5"];
 
 #[inline(always)]
 const fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
@@ -206,7 +205,7 @@ fn save_settings_from_gui(state: &SettingsState) {
             == BST_CHECKED.0;
 
         // Update configuration
-        let mut cfg = crate::get_config();
+        let mut cfg = get_config();
         cfg.trigger_key = trigger_key.clone();
         cfg.step = step;
         cfg.show_osd = show_osd;
@@ -224,13 +223,13 @@ fn save_settings_from_gui(state: &SettingsState) {
         let _ = tray::set_autostart(is_startup);
 
         // Update in-memory hook trigger key immediately
-        hook::set_trigger_vk(cfg.trigger_vk());
+        hook::set_trigger_vk(hook::trigger_vk(&cfg.trigger_key));
 
         // Update tray tooltip
         tray::update_tray_tooltip(&trigger_key);
 
         // Update global shared config for worker thread
-        crate::update_config(cfg);
+        update_config(cfg);
 
         println!("[hovervol] In-memory configuration updated live without restart.");
     }
@@ -587,7 +586,7 @@ pub fn show_settings_window() {
     }
     let state = unsafe { &mut *ptr };
 
-    let cfg = crate::get_config();
+    let cfg = get_config();
 
     unsafe {
         // Populate trigger key

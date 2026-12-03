@@ -5,7 +5,25 @@ use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
-use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use std::sync::RwLock;
+
+static SHARED_CONFIG: RwLock<Option<Config>> = RwLock::new(None);
+
+/// Retrieve a clone of the current in-memory configuration
+pub fn get_config() -> Config {
+    if let Ok(guard) = SHARED_CONFIG.read() {
+        guard.clone().unwrap_or_default()
+    } else {
+        Config::default()
+    }
+}
+
+/// Update the shared in-memory configuration dynamically
+pub fn update_config(cfg: Config) {
+    if let Ok(mut guard) = SHARED_CONFIG.write() {
+        *guard = Some(cfg);
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
@@ -22,10 +40,12 @@ pub struct Config {
     pub show_osd: bool,
 
     /// Duration in milliseconds before the OSD HUD fades out
+    #[cfg_attr(not(windows), allow(dead_code))]
     #[serde(default = "default_osd_duration_ms")]
     pub osd_duration_ms: u64,
 
     /// Enable UI Automation inspection to resolve Windows 11/10 taskbar icons
+    #[cfg_attr(not(windows), allow(dead_code))]
     #[serde(default = "default_taskbar_icon_inspection")]
     pub taskbar_icon_inspection: bool,
 
@@ -145,6 +165,7 @@ fallback_to_master = true
     }
 
     /// Save current configuration to `config.toml` adjacent to the executable
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn save(&self) -> std::io::Result<()> {
         let config_path = Self::get_config_path();
         let content = toml::to_string_pretty(self).unwrap_or_default();
@@ -161,30 +182,30 @@ fallback_to_master = true
         }
         PathBuf::from("config.toml")
     }
+}
 
-    /// Resolve virtual key code corresponding to `trigger_key`
-    pub fn trigger_vk(&self) -> VIRTUAL_KEY {
-        match self.trigger_key.trim().to_lowercase().as_str() {
-            "alt" | "menu" => VK_MENU,
-            "ctrl" | "control" => VK_CONTROL,
-            "shift" => VK_SHIFT,
-            "mouse4" | "xbutton1" => VK_XBUTTON1,
-            "mouse5" | "xbutton2" => VK_XBUTTON2,
-            unknown => {
-                eprintln!(
-                    "[hovervol] Warning: Unknown trigger_key '{}', defaulting to Alt (VK_MENU)",
-                    unknown
-                );
-                VK_MENU
-            }
-        }
+#[cfg(test)]
+mod tests {
+    use super::Config;
+
+    #[test]
+    fn default_config_values_match_expected() {
+        let cfg = Config::default();
+        assert_eq!(cfg.trigger_key, "Alt");
+        assert!((cfg.step - 0.02).abs() < f32::EPSILON);
+        assert!(cfg.show_osd);
+        assert_eq!(cfg.osd_duration_ms, 400);
+        assert!(cfg.taskbar_icon_inspection);
+        assert!(cfg.fallback_to_master);
+        assert!(!cfg.debug_mode);
     }
 
-    /// Ultra-fast check if the configured modifier is currently depressed
-    #[allow(dead_code)]
-    #[inline(always)]
-    pub fn is_modifier_down(&self) -> bool {
-        let vk = self.trigger_vk();
-        unsafe { (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0 }
+    #[test]
+    fn parses_partial_toml_with_defaults() {
+        let cfg: Config = toml::from_str("trigger_key = \"Ctrl\"\n").unwrap();
+        assert_eq!(cfg.trigger_key, "Ctrl");
+        assert!((cfg.step - 0.02).abs() < f32::EPSILON);
+        assert!(cfg.show_osd);
+        assert_eq!(cfg.osd_duration_ms, 400);
     }
 }

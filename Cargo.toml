@@ -7,6 +7,10 @@ description = "Ultra-low-latency, zero-bloat Windows volume control utility"
 license = "GPL-3.0-only"
 
 [dependencies]
+serde = { version = "1.0", features = ["derive"] }
+toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
@@ -27,8 +31,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_Controls",
     "Win32_Graphics_Dwm",
 ] }
-serde = { version = "1.0", features = ["derive"] }
-toml = "0.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"
+zbus = "5"
+libpulse-binding = "2.30"
 
 [build-dependencies]
 winres = "0.1"

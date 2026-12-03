@@ -12,13 +12,7 @@ use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::config::Config;
-use crate::hook::ScrollEvent;
-
-#[derive(Debug, Clone)]
-pub struct VolumeUpdate {
-    pub app_name: String,
-    pub volume: f32,
-}
+use crate::types::{ScrollEvent, VolumeUpdate};
 
 pub struct AudioEngine {
     enumerator: IMMDeviceEnumerator,
@@ -50,7 +44,10 @@ impl AudioEngine {
         event: &ScrollEvent,
         config: &Config,
     ) -> Option<VolumeUpdate> {
-        let pt = event.pt;
+        let pt = POINT {
+            x: event.pt.x,
+            y: event.pt.y,
+        };
         let notches = event.delta_notches;
         let delta = notches * config.step;
 

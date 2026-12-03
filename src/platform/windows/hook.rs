@@ -10,17 +10,38 @@ use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-#[derive(Debug, Clone, Copy)]
-pub struct ScrollEvent {
-    pub pt: POINT,
-    pub delta_notches: f32,
-    pub timestamp: Instant,
-}
+use crate::types::{Point, ScrollEvent, TriggerKey};
 
 static HOOK_HANDLE: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(core::ptr::null_mut());
 static TRIGGER_VK: AtomicU16 = AtomicU16::new(0);
 static EVENT_SENDER: Mutex<Option<SyncSender<ScrollEvent>>> = Mutex::new(None);
 static IS_PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Resolve Windows virtual key code corresponding to `trigger_key`.
+pub fn trigger_vk(trigger_key: &str) -> VIRTUAL_KEY {
+    match TriggerKey::parse(trigger_key) {
+        Ok(TriggerKey::Alt) => VK_MENU,
+        Ok(TriggerKey::Ctrl) => VK_CONTROL,
+        Ok(TriggerKey::Shift) => VK_SHIFT,
+        Ok(TriggerKey::Mouse4) => VK_XBUTTON1,
+        Ok(TriggerKey::Mouse5) => VK_XBUTTON2,
+        Err(unknown) => {
+            eprintln!(
+                "[hovervol] Warning: Unknown trigger_key '{}', defaulting to Alt (VK_MENU)",
+                unknown
+            );
+            VK_MENU
+        }
+    }
+}
+
+/// Ultra-fast check if the configured modifier is currently depressed
+#[allow(dead_code)]
+#[inline(always)]
+pub fn is_modifier_down(trigger_key: &str) -> bool {
+    let vk = trigger_vk(trigger_key);
+    unsafe { (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0 }
+}
 
 /// Set trigger modifier key in-memory
 pub fn set_trigger_vk(vk: VIRTUAL_KEY) {
@@ -79,7 +100,10 @@ unsafe extern "system" fn low_level_mouse_proc(
     let hook_struct = *(lparam.0 as *const MSLLHOOKSTRUCT);
     let raw_delta = (hook_struct.mouseData >> 16) as i16;
     let delta_notches = (raw_delta as f32) / (WHEEL_DELTA as f32);
-    let pt = hook_struct.pt;
+    let pt = Point {
+        x: hook_struct.pt.x,
+        y: hook_struct.pt.y,
+    };
 
     // Send across non-blocking channel to worker thread
     if let Ok(guard) = EVENT_SENDER.try_lock() {

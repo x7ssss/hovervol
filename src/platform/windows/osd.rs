@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::audio::VolumeUpdate;
+use crate::types::VolumeUpdate;
 
 pub const WM_APP_OSD_UPDATE: u32 = WM_USER + 101;
 const TIMER_OSD_HIDE: usize = 1002;
@@ -468,12 +468,12 @@ unsafe extern "system" fn osd_wnd_proc(
             }
             LRESULT(0)
         }
-        crate::tray::WM_APP_TRAY_NOTIFY => {
+        super::tray::WM_APP_TRAY_NOTIFY => {
             let event = lparam.0 as u32;
             if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
-                crate::settings::show_settings_window();
+                super::settings::show_settings_window();
             } else if event == WM_RBUTTONUP || event == WM_CONTEXTMENU {
-                crate::tray::show_tray_menu();
+                super::tray::show_tray_menu();
             }
             LRESULT(0)
         }
